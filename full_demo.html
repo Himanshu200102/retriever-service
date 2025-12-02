@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete RAG Pipeline Demo - Upload, Parse, Sync & Query</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .workflow-steps {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .step {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            position: relative;
+        }
+
+        .step::after {
+            content: '→';
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 24px;
+            color: #667eea;
+        }
+
+        .step:last-child::after {
+            display: none;
+        }
+
+        .step-number {
+            width: 40px;
+            height: 40px;
+            background: #667eea;
+            color: white;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .step.active .step-number {
+            background: #28a745;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        input[type="file"] {
+            padding: 8px;
+        }
+
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #667eea;
+        }
+
+        small {
+            display: block;
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+            font-family: 'Courier New', monospace;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        button.success {
+            background: #28a745;
+        }
+
+        button.warning {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .results {
+            margin-top: 20px;
+        }
+
+        .chunk-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .chunk-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .chunk-ref {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .chunk-score {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .chunk-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            color: #666;
+            flex-wrap: wrap;
+        }
+
+        .chunk-meta span {
+            background: #f0f0f0;
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+
+        .chunk-text {
+            color: #333;
+            line-height: 1.6;
+            margin-top: 10px;
+        }
+
+        .chunk-caption {
+            font-style: italic;
+            color: #555;
+            margin-top: 8px;
+            padding-left: 15px;
+            border-left: 3px solid #667eea;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .file-list {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .file-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .file-item:last-child {
+            border-bottom: none;
+        }
+
+        .file-info {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .file-id {
+            font-size: 0.9em;
+            color: #666;
+            font-family: monospace;
+        }
+
+        .file-status {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .status-parsed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-parsing {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-queued {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #ddd;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            color: #666;
+            font-size: 16px;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Complete RAG Pipeline Demo</h1>
+        <p class="subtitle">Upload → Parse → Sync → Query - End-to-End Workflow</p>
+
+        <!-- Workflow Steps -->
+        <div class="workflow-steps">
+            <div class="step" id="step1">
+                <div class="step-number">1</div>
+                <div>Upload Files</div>
+            </div>
+            <div class="step" id="step2">
+                <div class="step-number">2</div>
+                <div>Parse Files</div>
+            </div>
+            <div class="step" id="step3">
+                <div class="step-number">3</div>
+                <div>Sync Chunks</div>
+            </div>
+            <div class="step" id="step4">
+                <div class="step-number">4</div>
+                <div>Query</div>
+            </div>
+        </div>
+
+        <!-- Health Check -->
+        <div class="section">
+            <h2>🔍 Service Health</h2>
+            <div class="button-group">
+                <button onclick="checkChunkingHealth()">Check Chunking Service</button>
+                <button onclick="checkRetrieverHealth()">Check Retriever Service</button>
+            </div>
+            <div id="healthStatus" class="status"></div>
+        </div>
+
+        <!-- Project Management -->
+        <div class="section">
+            <h2>📁 Project Setup</h2>
+            <p style="margin-bottom: 15px; color: #666;">Create or select a project to work with</p>
+            <div class="form-group">
+                <label>Auth Token (optional - leave empty to try auto-fetch):</label>
+                <input type="text" id="authTokenInput" value="" placeholder="Enter JWT token or leave empty to auto-fetch">
+                <small style="color: #666; margin-top: 5px; display: block;">Get token from chunking service or use dev token endpoint</small>
+            </div>
+            <div class="form-group">
+                <label>Project Name:</label>
+                <input type="text" id="projectName" value="Demo Project" placeholder="e.g., Demo Project">
+            </div>
+            <div class="form-group">
+                <label>Project ID (auto-generated or enter existing):</label>
+                <input type="text" id="projectId" value="" placeholder="Leave empty to create new, or enter existing project ID">
+            </div>
+            <div class="button-group">
+                <button onclick="createOrGetProject()" class="success">📁 Create/Get Project</button>
+                <button onclick="listProjects()" class="secondary">📋 List My Projects</button>
+                <button onclick="fetchDevToken()" class="secondary">🔑 Get Dev Token</button>
+            </div>
+            <div id="projectStatus" class="status"></div>
+        </div>
+
+        <!-- Step 1: Upload Files -->
+        <div class="section">
+            <h2>📤 Step 1: Upload Files</h2>
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="uploadProjectId" value="" placeholder="Enter project ID from above">
+            </div>
+            <div class="form-group">
+                <label>Select Files (PDF, DOCX, etc.):</label>
+                <input type="file" id="fileInput" multiple accept=".pdf,.docx,.doc,.txt">
+                <small style="color: #666; margin-top: 5px; display: block;">You can select multiple files at once</small>
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="replaceFiles" style="width: auto; margin-right: 8px;">
+                    Replace existing files (if same name exists)
+                </label>
+            </div>
+            <button onclick="uploadFiles()" class="success">📤 Upload Files</button>
+            <div id="uploadStatus" class="status"></div>
+            <div id="uploadedFiles" class="file-list" style="display: none;"></div>
+        </div>
+
+        <!-- Step 2: Parse Files -->
+        <div class="section">
+            <h2>⚙️ Step 2: Parse Files</h2>
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('parse-single')">Parse Single File</button>
+                <button class="tab" onclick="switchTab('parse-all')">Parse All Files</button>
+            </div>
+
+            <!-- Parse Single File -->
+            <div id="parse-single" class="tab-content active">
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="parseProjectId" value="" placeholder="Enter project ID">
+            </div>
+                <div class="form-group">
+                    <label>File ID:</label>
+                    <input type="text" id="parseFileId" placeholder="Enter file ID from upload step">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="doOcr" style="width: auto; margin-right: 8px;">
+                        Enable OCR (for scanned documents)
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="forceParse" style="width: auto; margin-right: 8px;">
+                        Force re-parse (even if already parsed)
+                    </label>
+                </div>
+                <button onclick="parseSingleFile()" class="success">⚙️ Parse File</button>
+            </div>
+
+            <!-- Parse All Files -->
+            <div id="parse-all" class="tab-content">
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="parseAllProjectId" value="" placeholder="Enter project ID">
+            </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="doOcrAll" style="width: auto; margin-right: 8px;">
+                        Enable OCR (for scanned documents)
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="forceParseAll" style="width: auto; margin-right: 8px;">
+                        Force re-parse (even if already parsed)
+                    </label>
+                </div>
+                <button onclick="parseAllFiles()" class="success">⚙️ Parse All Files</button>
+            </div>
+
+            <div id="parseStatus" class="status"></div>
+            <div id="parseResults" style="margin-top: 20px;"></div>
+        </div>
+
+        <!-- Step 3: Sync Chunks -->
+        <div class="section">
+            <h2>🔄 Step 3: Sync Chunks to Retriever</h2>
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('sync-single')">Sync Single File</button>
+                <button class="tab" onclick="switchTab('sync-all')">Sync All Files</button>
+            </div>
+
+            <!-- Sync Single File -->
+            <div id="sync-single" class="tab-content active">
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="syncProjectId" value="" placeholder="Enter project ID">
+            </div>
+                <div class="form-group">
+                    <label>File ID:</label>
+                    <input type="text" id="syncFileId" placeholder="Enter file ID">
+                </div>
+                <button onclick="syncSingleFile()" class="success">🔄 Sync File Chunks</button>
+            </div>
+
+            <!-- Sync All Files -->
+            <div id="sync-all" class="tab-content">
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="syncAllProjectId" value="" placeholder="Enter project ID">
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="forceSyncAll" style="width: auto; margin-right: 8px;">
+                    Force re-parse (if files are already parsed, this will re-parse them to get fresh chunks)
+                </label>
+            </div>
+                <button onclick="syncAllFiles()" class="success">🔄 Sync All Files</button>
+            </div>
+
+            <div id="syncStatus" class="status"></div>
+        </div>
+
+        <!-- Step 4: Query -->
+        <div class="section">
+            <h2>🔎 Step 4: Query Chunks</h2>
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('query-basic')">Basic Query</button>
+                <button class="tab" onclick="switchTab('query-agent')">Agent Query</button>
+            </div>
+
+            <!-- Basic Query -->
+            <div id="query-basic" class="tab-content active">
+                <div class="form-group">
+                    <label>Project ID:</label>
+                    <input type="text" id="queryProjectId" value="" placeholder="Enter project ID">
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                        <input type="checkbox" id="searchAllFiles" checked onchange="toggleFileIdInput()" style="width: auto; cursor: pointer;">
+                        <span>Query all files in project</span>
+                    </label>
+                    <small style="color: #666; margin-top: 5px; display: block;">When checked, searches across all files. When unchecked, searches only the specified file.</small>
+                </div>
+                <div class="form-group" id="queryFileIdGroup" style="display: none;">
+                    <label>File ID (required when "Query all files" is unchecked):</label>
+                    <input type="text" id="queryFileId" placeholder="e.g., f_6928cd9da2">
+                </div>
+                <div class="form-group">
+                    <label>Search Query:</label>
+                    <textarea id="searchQuery" placeholder="Enter your search query...">What are the key topics discussed?</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Max Results:</label>
+                    <input type="number" id="maxResults" value="10" min="1" max="50">
+                </div>
+                <button onclick="queryChunks()">🔎 Search</button>
+            </div>
+
+            <!-- Agent Query -->
+            <div id="query-agent" class="tab-content">
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="agentProjectId" value="" placeholder="Enter project ID">
+            </div>
+                <div class="form-group">
+                    <label>Search Query:</label>
+                    <textarea id="agentQuery" placeholder="The agent will decide the best retrieval strategy!">What are the key topics in each file?</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Max Results Per File:</label>
+                    <input type="number" id="agentMaxPerFile" value="5" min="1" max="20">
+                </div>
+                <div class="form-group">
+                    <label>Max Results Global:</label>
+                    <input type="number" id="agentMaxGlobal" value="10" min="1" max="50">
+                </div>
+                <button onclick="agentQuery()" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">🤖 Ask Agent</button>
+            </div>
+
+            <div id="queryStatus" class="status"></div>
+            <div id="queryResults" class="results"></div>
+        </div>
+    </div>
+
+    <script>
+        // Chunking/DataRoom API now on 8001, Retriever API on 8002
+        const CHUNKING_API = 'http://localhost:8002';
+        const RETRIEVER_API = 'http://localhost:8001';
+        // Token will be set from input field or fetched automatically
+        let authToken = null;
+
+        // Fetch dev token
+        async function fetchDevToken() {
+            const statusDiv = document.getElementById('projectStatus');
+            statusDiv.innerHTML = '⏳ Fetching dev token...';
+            
+            try {
+                const response = await fetch(`${CHUNKING_API}/auth/dev-token?sub=u_demo`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                const data = await response.json();
+                authToken = data.access_token;
+                document.getElementById('authTokenInput').value = authToken;
+                statusDiv.innerHTML = '✅ Dev token fetched and set!';
+            } catch (error) {
+                statusDiv.innerHTML = `❌ Error fetching dev token: ${error.message}`;
+                console.error('Error fetching dev token:', error);
+            }
+        }
+
+        // Authentication
+        async function getAuthToken() {
+            // First check if user entered a token in the input field
+            const tokenInput = document.getElementById('authTokenInput');
+            if (tokenInput && tokenInput.value.trim()) {
+                authToken = tokenInput.value.trim();
+                return authToken;
+            }
+            
+            // If we already have a token, use it
+            if (authToken) return authToken;
+            
+            try {
+                // Try to get a dev token
+                const response = await fetch(`${CHUNKING_API}/auth/dev-token?sub=u_demo`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const data = await response.json();
+                authToken = data.access_token;
+                if (tokenInput) {
+                    tokenInput.value = authToken;
+                }
+                return authToken;
+            } catch (error) {
+                console.warn('Could not get auth token, trying without auth:', error);
+                return null;
+            }
+        }
+
+        // Helper function to make authenticated requests
+        async function fetchWithAuth(url, options = {}) {
+            const token = await getAuthToken();
+            const headers = {
+                ...options.headers,
+            };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            return fetch(url, { ...options, headers });
+        }
+
+        // Tab switching
+        function switchTab(tabName) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            // Remove active from all tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            // Show selected tab content
+            document.getElementById(tabName).classList.add('active');
+            // Activate clicked tab
+            event.target.classList.add('active');
+        }
+
+        // Health checks
+        async function checkChunkingHealth() {
+            const statusDiv = document.getElementById('healthStatus');
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Checking chunking service...';
+            try {
+                const response = await fetch(`${CHUNKING_API}/hello`);
+                const data = await response.json();
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `✅ Chunking Service: ${JSON.stringify(data, null, 2)}`;
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Chunking Service Error: ${error.message}`;
+            }
+        }
+
+        async function checkRetrieverHealth() {
+            const statusDiv = document.getElementById('healthStatus');
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Checking retriever service...';
+            try {
+                const response = await fetch(`${RETRIEVER_API}/health`);
+                const data = await response.json();
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `✅ Retriever Service: ${data.status}<br>OpenSearch: ${JSON.stringify(data.opensearch, null, 2)}`;
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Retriever Service Error: ${error.message}`;
+            }
+        }
+
+        // Project Management
+        async function createOrGetProject() {
+            const statusDiv = document.getElementById('projectStatus');
+            const projectName = document.getElementById('projectName').value;
+            const projectIdInput = document.getElementById('projectId');
+            const projectId = projectIdInput.value.trim();
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Creating/getting project...';
+
+            try {
+                if (projectId) {
+                    // Try to get existing project (new API requires user_id query param)
+                    const response = await fetchWithAuth(`${CHUNKING_API}/projects/${projectId}?user_id=temp_user_001`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        statusDiv.className = 'status success';
+                        statusDiv.innerHTML = `✅ Project found: ${data.name || projectId}`;
+                        // Update all project ID inputs
+                        document.getElementById('uploadProjectId').value = projectId;
+                        document.getElementById('parseProjectId').value = projectId;
+                        document.getElementById('parseAllProjectId').value = projectId;
+                        document.getElementById('syncProjectId').value = projectId;
+                        document.getElementById('syncAllProjectId').value = projectId;
+                        document.getElementById('queryProjectId').value = projectId;
+                        document.getElementById('agentProjectId').value = projectId;
+                        return;
+                    } else {
+                        // Project not found, will try to create new one
+                        console.warn(`Project ${projectId} not found, will create new project`);
+                    }
+                }
+
+                // Create new project
+                if (!projectName) {
+                    throw new Error('Project name is required to create a new project');
+                }
+
+                const response = await fetchWithAuth(
+                    `${CHUNKING_API}/projects`,
+                    { 
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            user_id: 'temp_user_001',
+                            name: projectName
+                        })
+                    }
+                );
+
+                if (!response.ok) {
+                    let errorMessage = `HTTP ${response.status}`;
+                    try {
+                        const errorData = await response.json();
+                        // Handle streaming error format or regular error format
+                        if (errorData.detail) {
+                            errorMessage = errorData.detail;
+                        } else if (Array.isArray(errorData)) {
+                            // Streaming error format: ["error: ...", "detail: ...", ...]
+                            errorMessage = errorData.join('; ');
+                        } else if (errorData.message) {
+                            errorMessage = errorData.message;
+                        }
+                    } catch (e) {
+                        // If response is not JSON, try text
+                        const errorText = await response.text().catch(() => '');
+                        if (errorText) {
+                            errorMessage = errorText;
+                        }
+                    }
+                    
+                    // Special handling for 409 (project limit)
+                    if (response.status === 409) {
+                        errorMessage = `Project limit reached: You already own 2 projects (maximum allowed). Please delete an existing project or use an existing project ID.`;
+                    }
+                    
+                    throw new Error(errorMessage);
+                }
+
+                const data = await response.json();
+                const newProjectId = data.project_id;
+
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `✅ Project created successfully!<br>Project ID: <strong>${newProjectId}</strong>`;
+
+                // Update project ID input and all other project ID fields
+                projectIdInput.value = newProjectId;
+                document.getElementById('uploadProjectId').value = newProjectId;
+                document.getElementById('parseProjectId').value = newProjectId;
+                document.getElementById('parseAllProjectId').value = newProjectId;
+                document.getElementById('syncProjectId').value = newProjectId;
+                document.getElementById('syncAllProjectId').value = newProjectId;
+                document.getElementById('queryProjectId').value = newProjectId;
+                document.getElementById('agentProjectId').value = newProjectId;
+
+            } catch (error) {
+                statusDiv.className = 'status error';
+                let errorMsg = error.message;
+                
+                // Provide helpful suggestions for common errors
+                if (errorMsg.includes('project_limit') || errorMsg.includes('409')) {
+                    errorMsg += '<br><br><strong>Solutions:</strong><br>';
+                    errorMsg += '1. Use an existing project ID (enter it in the Project ID field)<br>';
+                    errorMsg += '2. Delete an existing project via the API<br>';
+                    errorMsg += '3. List your projects: GET /projects';
+                }
+                
+                statusDiv.innerHTML = `❌ Error: ${errorMsg}`;
+                console.error('Project creation error:', error);
+            }
+        }
+        
+        // Helper function to list projects
+        async function listProjects() {
+            try {
+                // New API requires user_id query parameter
+                const response = await fetchWithAuth(`${CHUNKING_API}/projects?user_id=temp_user_001`);
+                if (response.ok) {
+                    const projects = await response.json();
+                    if (projects.length > 0) {
+                        let projectList = '<strong>Your Projects:</strong><br>';
+                        projects.forEach(p => {
+                            projectList += `- ${p.name || p.project_id} (ID: ${p.project_id || p._id})<br>`;
+                        });
+                        document.getElementById('projectStatus').innerHTML = projectList;
+                    } else {
+                        document.getElementById('projectStatus').innerHTML = 'No projects found. Create one above.';
+                    }
+                }
+            } catch (error) {
+                console.error('Error listing projects:', error);
+            }
+        }
+
+        // Step 1: Upload Files
+        async function uploadFiles() {
+            const statusDiv = document.getElementById('uploadStatus');
+            const filesInput = document.getElementById('fileInput');
+            const projectId = document.getElementById('uploadProjectId').value;
+            const replace = document.getElementById('replaceFiles').checked;
+
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please create or enter a project ID first';
+                return;
+            }
+
+            if (!filesInput.files || filesInput.files.length === 0) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please select at least one file';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Uploading files...';
+
+            const formData = new FormData();
+            for (let file of filesInput.files) {
+                formData.append('files', file);
+            }
+            formData.append('replace', replace);
+
+            try {
+                const response = await fetchWithAuth(`${CHUNKING_API}/projects/${projectId}/files`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch {
+                        errorData = { detail: errorText || `HTTP ${response.status}: ${response.statusText}` };
+                    }
+                    throw new Error(errorData.detail || `Upload failed: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    // Response format: { uploaded: N, failed: M, results: [...] }
+                    const results = data.results || [];
+                    const uploaded = data.uploaded || 0;
+                    const failed = data.failed || 0;
+                    
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Successfully uploaded ${uploaded} file(s)!${failed > 0 ? ` (${failed} failed)` : ''}`;
+                    
+                    // Display uploaded files
+                    const filesDiv = document.getElementById('uploadedFiles');
+                    filesDiv.style.display = 'block';
+                    filesDiv.innerHTML = '<h3 style="margin-bottom: 15px;">Uploaded Files:</h3>';
+                    
+                    if (Array.isArray(results) && results.length > 0) {
+                        results.forEach(result => {
+                            const fileItem = document.createElement('div');
+                            fileItem.className = 'file-item';
+                            
+                            // Handle both success and error results
+                            if (result.success === false) {
+                                const fileName = result.filename || 'Unknown';
+                                fileItem.innerHTML = `
+                                    <div class="file-info">
+                                        <div class="file-name">${fileName}</div>
+                                        <div class="file-id" style="color: red;">Error: ${result.error || 'Upload failed'}</div>
+                                    </div>
+                                    <div class="file-status" style="background: #f8d7da; color: #721c24;">Failed</div>
+                                `;
+                            } else {
+                                const fileId = result._id || result.id || result.file_id || 'N/A';
+                                const fileName = result.filename || result.name || 'Unknown';
+                                fileItem.innerHTML = `
+                                    <div class="file-info">
+                                        <div class="file-name">${fileName}</div>
+                                        <div class="file-id">ID: ${fileId}</div>
+                                    </div>
+                                    <div class="file-status status-queued">Queued</div>
+                                `;
+                            }
+                            filesDiv.appendChild(fileItem);
+                        });
+                    } else {
+                        // Fallback if results format is different
+                        filesDiv.innerHTML += '<p style="color: #666; padding: 10px;">Files uploaded successfully. Check response for details.</p>';
+                    }
+
+                    // Update step 1
+                    document.getElementById('step1').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                let errorMsg = error.message;
+                if (errorMsg.includes('Failed to fetch') || errorMsg.includes('NetworkError')) {
+                    errorMsg = `Network Error: Cannot connect to chunking service at ${CHUNKING_API}.<br>
+                    Please ensure:<br>
+                    1. Chunking service is running on port 8000<br>
+                    2. CORS is enabled on the chunking service<br>
+                    3. Check browser console (F12) for more details`;
+                }
+                statusDiv.innerHTML = `❌ Error: ${errorMsg}`;
+                console.error('Upload error:', error);
+            }
+        }
+
+        // Step 2: Parse Files
+        async function parseSingleFile() {
+            const statusDiv = document.getElementById('parseStatus');
+            const projectId = document.getElementById('parseProjectId').value;
+            const fileId = document.getElementById('parseFileId').value;
+            const doOcr = document.getElementById('doOcr').checked;
+            const force = document.getElementById('forceParse').checked;
+
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a project ID';
+                return;
+            }
+
+            if (!fileId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a file ID';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            let dots = 0;
+            const loadingInterval = setInterval(() => {
+                dots = (dots + 1) % 4;
+                statusDiv.innerHTML = `<span class="loading"></span> Parsing file${'.'.repeat(dots)} This may take a few minutes...`;
+            }, 500);
+
+            try {
+                // No timeout for parsing - let it run as long as needed
+                const response = await fetchWithAuth(
+                    `${CHUNKING_API}/projects/${projectId}/files/${fileId}/parse_latest`,
+                    { 
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            user_id: 'temp_user_001',
+                            do_ocr: doOcr,
+                            force: force
+                        })
+                    }
+                );
+                clearInterval(loadingInterval);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                    throw new Error(errorData.detail || `Parsing failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (response.ok && data.status === 'parsed') {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ File parsed successfully!<br>Chunk URI: ${data.chunk_uri || 'N/A'}`;
+                    
+                    // Update parse results
+                    const resultsDiv = document.getElementById('parseResults');
+                    resultsDiv.innerHTML = `
+                        <div class="stat-card">
+                            <div class="stat-value">✅</div>
+                            <div class="stat-label">Parsed</div>
+                        </div>
+                        <div style="margin-top: 15px; padding: 15px; background: white; border-radius: 8px;">
+                            <strong>File ID:</strong> ${data.file_id}<br>
+                            <strong>Version:</strong> ${data.version}<br>
+                            <strong>Status:</strong> ${data.status}<br>
+                            ${data.chunk_uri ? `<strong>Chunk URI:</strong> ${data.chunk_uri}` : ''}
+                        </div>
+                    `;
+
+                    // Update step 2
+                    document.getElementById('step2').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                clearInterval(loadingInterval);
+                statusDiv.className = 'status error';
+                let errorMsg = error.message;
+                if (error.name === 'AbortError') {
+                    errorMsg = 'Request timed out after 3 minutes. Parsing may still be running in the background. Check the chunking service logs.';
+                }
+                statusDiv.innerHTML = `❌ Error: ${errorMsg}`;
+                console.error('Parse error:', error);
+            }
+        }
+
+        async function parseAllFiles() {
+            const statusDiv = document.getElementById('parseStatus');
+            const projectId = document.getElementById('parseAllProjectId').value;
+            const doOcr = document.getElementById('doOcrAll').checked;
+            const force = document.getElementById('forceParseAll').checked;
+
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a project ID';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            let dots = 0;
+            const loadingInterval = setInterval(() => {
+                dots = (dots + 1) % 4;
+                statusDiv.innerHTML = `<span class="loading"></span> Parsing all files${'.'.repeat(dots)} This may take several minutes for large files...`;
+            }, 500);
+
+            try {
+                // No timeout for parsing - let it run as long as needed
+                const response = await fetchWithAuth(
+                    `${CHUNKING_API}/projects/${projectId}/files/parse_all_latest`,
+                    { 
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            user_id: 'temp_user_001',
+                            do_ocr: doOcr,
+                            force: force,
+                            limit: 1000
+                        })
+                    }
+                );
+                clearInterval(loadingInterval);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                    throw new Error(errorData.detail || `Parsing failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const summary = data.summary || {};
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Parsing complete!<br>Processed: ${summary.processed || 0}, Skipped: ${summary.skipped || 0}, Failed: ${summary.failed || 0}`;
+                    
+                    // Update parse results
+                    const resultsDiv = document.getElementById('parseResults');
+                    resultsDiv.innerHTML = `
+                        <div class="stats">
+                            <div class="stat-card">
+                                <div class="stat-value">${summary.processed || 0}</div>
+                                <div class="stat-label">Processed</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${summary.skipped || 0}</div>
+                                <div class="stat-label">Skipped</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${summary.failed || 0}</div>
+                                <div class="stat-label">Failed</div>
+                            </div>
+                        </div>
+                    `;
+
+                    // Show detailed results if available
+                    if (data.results && data.results.length > 0) {
+                        let resultsHtml = '<div style="margin-top: 20px;"><strong>File Results:</strong><ul style="margin-top: 10px;">';
+                        data.results.forEach(result => {
+                            const status = result.ok ? '✅' : '❌';
+                            const fileId = result.file_id || 'Unknown';
+                            const statusText = result.status || (result.ok ? 'Parsed' : 'Failed');
+                            resultsHtml += `<li>${status} ${fileId}: ${statusText}</li>`;
+                        });
+                        resultsHtml += '</ul></div>';
+                        resultsDiv.innerHTML += resultsHtml;
+                    }
+
+                    // Update step 2
+                    document.getElementById('step2').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                clearInterval(loadingInterval);
+                statusDiv.className = 'status error';
+                let errorMsg = error.message;
+                if (error.name === 'AbortError') {
+                    errorMsg = 'Request timed out after 5 minutes. Parsing may still be running in the background. Check the chunking service logs.';
+                }
+                statusDiv.innerHTML = `❌ Error: ${errorMsg}`;
+                console.error('Parse error:', error);
+            }
+        }
+
+        // Step 3: Sync Chunks
+        async function syncSingleFile() {
+            const statusDiv = document.getElementById('syncStatus');
+            const projectId = document.getElementById('syncProjectId').value;
+            const fileId = document.getElementById('syncFileId').value;
+
+            if (!fileId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a file ID';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Syncing chunks...';
+
+            try {
+                const response = await fetch(
+                    `${RETRIEVER_API}/chunks/sync/${projectId}/${fileId}`,
+                    { method: 'POST' }
+                );
+
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Chunks synced successfully!<br>File Version ID: ${data.file_version_id || 'N/A'}`;
+                    
+                    // Update step 3
+                    document.getElementById('step3').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        async function syncAllFiles() {
+            const statusDiv = document.getElementById('syncStatus');
+            const projectId = document.getElementById('syncAllProjectId').value;
+            const force = document.getElementById('forceSyncAll').checked;
+
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a project ID';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            let dots = 0;
+            const loadingInterval = setInterval(() => {
+                dots = (dots + 1) % 4;
+                statusDiv.innerHTML = `<span class="loading"></span> Syncing all files${'.'.repeat(dots)} This may take a while...`;
+            }, 500);
+
+            try {
+                // No timeout for sync - let it run as long as needed
+                const url = `${RETRIEVER_API}/chunks/sync-all/${projectId}?force=${force}`;
+                const response = await fetch(
+                    url,
+                    { 
+                        method: 'POST'
+                    }
+                );
+                clearInterval(loadingInterval);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                    throw new Error(errorData.detail || `Sync failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const ingested = data.ingested_chunks || 0;
+                    const summary = data.parsing_summary || {};
+                    
+                    if (data.success && ingested > 0) {
+                        statusDiv.className = 'status success';
+                        statusDiv.innerHTML = `✅ ${data.message || 'All files synced successfully!'}<br>
+                            Ingested chunks: <strong>${ingested}</strong><br>
+                            Parsing summary: Processed ${summary.processed || 0}, Skipped ${summary.skipped || 0}, Failed ${summary.failed || 0}`;
+                    } else {
+                        statusDiv.className = 'status info';
+                        statusDiv.innerHTML = `⚠️ ${data.message || 'Sync completed but no chunks were ingested'}<br>
+                            Ingested chunks: <strong>${ingested}</strong><br>
+                            Parsing summary: Processed ${summary.processed || 0}, Skipped ${summary.skipped || 0}, Failed ${summary.failed || 0}`;
+                    }
+                    
+                    if (data.errors && data.errors.length > 0) {
+                        statusDiv.className = 'status info';
+                        statusDiv.innerHTML += `<br><br><strong>Issues (${data.errors.length}):</strong><br>${data.errors.slice(0, 5).join('<br>')}`;
+                        if (data.errors.length > 5) {
+                            statusDiv.innerHTML += `<br>... and ${data.errors.length - 5} more`;
+                        }
+                        statusDiv.innerHTML += `<br><br><strong>Solution:</strong> Try checking "Force re-parse" to re-parse files and get fresh chunks.`;
+                    }
+                    
+                    // Update step 3
+                    document.getElementById('step3').classList.add('active');
+                    
+                    // Wait a moment then verify chunks are available
+                    setTimeout(async () => {
+                        await verifyChunksAvailable(projectId);
+                    }, 2000);
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                clearInterval(loadingInterval);
+                statusDiv.className = 'status error';
+                let errorMsg = error.message;
+                if (error.name === 'AbortError') {
+                    errorMsg = 'Request timed out after 5 minutes. Sync may still be running in the background.';
+                }
+                statusDiv.innerHTML = `❌ Error: ${errorMsg}`;
+                console.error('Sync error:', error);
+            }
+        }
+        
+        // Helper function to verify chunks are available
+        async function verifyChunksAvailable(projectId) {
+            try {
+                // Try a simple query to see if chunks exist
+                const response = await fetch(
+                    `${RETRIEVER_API}/chunks/query/global?query=test&projectid=${projectId}&max_results=1`,
+                    { method: 'POST' }
+                );
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.total_results > 0) {
+                        const statusDiv = document.getElementById('syncStatus');
+                        statusDiv.innerHTML += `<br><br>✅ Verified: ${data.total_results} chunk(s) available for querying!`;
+                    }
+                }
+            } catch (error) {
+                console.warn('Could not verify chunks:', error);
+            }
+        }
+
+        // Helper: log user query/response to retriever logging APIs
+        async function logUserQuery(query, projectId, fileId) {
+            try {
+                await fetch(`${RETRIEVER_API}/logs/user-query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        projectid: projectId || null,
+                        fileid: fileId || null,
+                        metadata: { source: 'full_demo.html' }
+                    })
+                });
+            } catch (e) {
+                console.warn('Failed to log user query', e);
+            }
+        }
+
+        async function logUserResponse(query, responseText, projectId, fileId) {
+            try {
+                await fetch(`${RETRIEVER_API}/logs/user-response`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        response: responseText || '',
+                        projectid: projectId || null,
+                        fileid: fileId || null,
+                        metadata: { source: 'full_demo.html' }
+                    })
+                });
+            } catch (e) {
+                console.warn('Failed to log user response', e);
+            }
+        }
+
+        // Step 4: Query
+        function toggleFileIdInput() {
+            const searchAllFiles = document.getElementById('searchAllFiles').checked;
+            const fileIdGroup = document.getElementById('queryFileIdGroup');
+            fileIdGroup.style.display = searchAllFiles ? 'none' : 'block';
+        }
+
+        async function queryChunks() {
+            const statusDiv = document.getElementById('queryStatus');
+            const resultsDiv = document.getElementById('queryResults');
+            const searchAllFiles = document.getElementById('searchAllFiles').checked;
+            const projectId = document.getElementById('queryProjectId').value;
+            const fileId = document.getElementById('queryFileId').value;
+            const query = document.getElementById('searchQuery').value;
+            const maxResults = parseInt(document.getElementById('maxResults').value);
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Searching...';
+            resultsDiv.innerHTML = '';
+
+            // Validation
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a project ID';
+                return;
+            }
+
+            if (!searchAllFiles && !fileId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a file ID when "Query all files" is unchecked';
+                return;
+            }
+
+            try {
+                // Log query to retriever logging API (API 1)
+                await logUserQuery(query, projectId, searchAllFiles ? null : fileId);
+                // Use the main query endpoint with search_all_files flag
+                const requestBody = {
+                    query: query,
+                    projectid: projectId,
+                    search_all_files: searchAllFiles,
+                    max_results: maxResults
+                };
+
+                // Only include fileid if not searching all files
+                if (!searchAllFiles && fileId) {
+                    requestBody.fileid = fileId;
+                }
+
+                const response = await fetch(`${RETRIEVER_API}/chunks/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Found ${data.total_results || 0} results`;
+                    displayResults(data);
+                    // Use summary as the primary "answer" to log (API 2)
+                    const answerText = data.summary || `Retrieved ${data.total_results || 0} chunks.`;
+                    await logUserResponse(query, answerText, projectId, searchAllFiles ? null : fileId);
+                    
+                    // Update step 4
+                    document.getElementById('step4').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        async function agentQuery() {
+            const statusDiv = document.getElementById('queryStatus');
+            const resultsDiv = document.getElementById('queryResults');
+            const projectId = document.getElementById('agentProjectId').value;
+            const query = document.getElementById('agentQuery').value;
+            const maxPerFile = parseInt(document.getElementById('agentMaxPerFile').value);
+            const maxGlobal = parseInt(document.getElementById('agentMaxGlobal').value);
+
+            if (!projectId) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a project ID';
+                return;
+            }
+
+            if (!query) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ Please enter a search query';
+                return;
+            }
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Agent is analyzing your query...';
+            resultsDiv.innerHTML = '';
+
+            try {
+                // Log query to retriever logging API (API 1)
+                await logUserQuery(query, projectId, null);
+                const url = `${RETRIEVER_API}/chunks/query/agent?query=${encodeURIComponent(query)}&projectid=${projectId}&max_results_per_file=${maxPerFile}&max_results_global=${maxGlobal}`;
+                
+                const response = await fetch(url, { method: 'POST' });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Agent Decision: <strong>${data.strategy}</strong><br>Reasoning: ${data.reasoning}`;
+                    
+                    // Check if no results
+                    if (data.strategy === 'file_specific') {
+                        const totalChunks = Object.values(data.results || {}).reduce((sum, chunks) => sum + (chunks?.length || 0), 0);
+                        if (totalChunks === 0) {
+                            statusDiv.className = 'status info';
+                            statusDiv.innerHTML = `⚠️ Agent Decision: <strong>${data.strategy}</strong><br>Reasoning: ${data.reasoning}<br><br><strong>No chunks found!</strong> Make sure you have:<br>1. Uploaded files (Step 1)<br>2. Parsed files (Step 2)<br>3. Synced chunks to retriever (Step 3)`;
+                        }
+                    } else {
+                        const totalChunks = Array.isArray(data.results) ? data.results.length : 0;
+                        if (totalChunks === 0) {
+                            statusDiv.className = 'status info';
+                            statusDiv.innerHTML = `⚠️ Agent Decision: <strong>${data.strategy}</strong><br>Reasoning: ${data.reasoning}<br><br><strong>No chunks found!</strong> Make sure you have:<br>1. Uploaded files (Step 1)<br>2. Parsed files (Step 2)<br>3. Synced chunks to retriever (Step 3)`;
+                        }
+                    }
+                    
+                    displayAgentResults(data);
+                    // Build an answer string from summaries, if present (API 2)
+                    let answerText = '';
+                    if (typeof data.summaries === 'string') {
+                        answerText = data.summaries;
+                    } else if (data.summaries && typeof data.summaries === 'object') {
+                        answerText = Object.values(data.summaries).filter(Boolean).join('\n\n');
+                    } else {
+                        const totalGroups = data.results ? (Array.isArray(data.results) ? data.results.length : Object.keys(data.results || {}).length) : 0;
+                        answerText = `Agent used strategy "${data.strategy}" with ${totalGroups} result groups.`;
+                    }
+                    await logUserResponse(query, answerText, projectId, null);
+                    
+                    // Update step 4
+                    document.getElementById('step4').classList.add('active');
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('queryResults');
+            
+            if (!data.chunks || data.chunks.length === 0) {
+                resultsDiv.innerHTML = '<p style="color: #666; padding: 20px; text-align: center;">No results found.</p>';
+                return;
+            }
+
+            let html = `<div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">${data.total_results || data.chunks.length}</div>
+                    <div class="stat-label">Total Results</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.chunks.length}</div>
+                    <div class="stat-label">Displayed</div>
+                </div>
+            </div>`;
+
+            // Display AI-generated summary if available
+            if (data.summary) {
+                html += `<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <h3 style="margin: 0 0 10px 0; display: flex; align-items: center; gap: 8px;">
+                        <span>🤖 AI Summary</span>
+                    </h3>
+                    <p style="margin: 0; line-height: 1.6; font-size: 1.05em;">${data.summary}</p>
+                    <div style="margin-top: 10px; font-size: 0.85em; opacity: 0.9;">Based on top ${Math.min(15, data.chunks.length)} most relevant chunks (compressed with citations)</div>
+                </div>`;
+            }
+
+            // Display compression statistics for debugging
+            if (data.compression_stats) {
+                const stats = data.compression_stats;
+                const orig = stats.original;
+                const compressed = stats.after_extractive_compression;
+                const final = stats.final_context;
+                const summary = stats.summary;
+                
+                const compressionRatio = (compressed.compression_ratio * 100).toFixed(1);
+                const sizeReduction = ((1 - compressed.compression_ratio) * 100).toFixed(1);
+                
+                html += `<div style="background: #f8f9fa; border: 2px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+                    <h3 style="margin: 0 0 15px 0; display: flex; align-items: center; gap: 8px; color: #495057;">
+                        <span>📊 Compression Statistics (Debug)</span>
+                        <button onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'" 
+                                style="margin-left: auto; padding: 4px 12px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85em;">
+                            Toggle Details
+                        </button>
+                    </h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;">
+                        <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #dc3545;">
+                            <div style="font-size: 0.85em; color: #6c757d; margin-bottom: 5px;">Original Size</div>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #dc3545;">${(orig.total_chars / 1000).toFixed(1)}K chars</div>
+                            <div style="font-size: 0.9em; color: #6c757d; margin-top: 5px;">${orig.total_tokens} tokens</div>
+                            <div style="font-size: 0.85em; color: #6c757d;">${orig.total_sentences} sentences</div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #ffc107;">
+                            <div style="font-size: 0.85em; color: #6c757d; margin-bottom: 5px;">After Compression</div>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #ffc107;">${(compressed.total_chars / 1000).toFixed(1)}K chars</div>
+                            <div style="font-size: 0.9em; color: #6c757d; margin-top: 5px;">${compressed.total_tokens} tokens</div>
+                            <div style="font-size: 0.85em; color: #6c757d;">${compressed.total_sentences} sentences kept</div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #28a745;">
+                            <div style="font-size: 0.85em; color: #6c757d; margin-bottom: 5px;">Compression Ratio</div>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #28a745;">${compressionRatio}%</div>
+                            <div style="font-size: 0.9em; color: #6c757d; margin-top: 5px;">${sizeReduction}% reduction</div>
+                            <div style="font-size: 0.85em; color: #6c757d;">${compressed.sentences_kept_per_chunk} sentences/chunk</div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #17a2b8;">
+                            <div style="font-size: 0.85em; color: #6c757d; margin-bottom: 5px;">Final Context</div>
+                            <div style="font-size: 1.5em; font-weight: bold; color: #17a2b8;">${final.total_tokens} tokens</div>
+                            <div style="font-size: 0.9em; color: #6c757d; margin-top: 5px;">${final.blocks_used} blocks</div>
+                            <div style="font-size: 0.85em; color: #6c757d;">Target: ${final.target_range}</div>
+                        </div>
+                    </div>
+                    <div style="display: none; background: white; padding: 15px; border-radius: 8px; margin-top: 15px;">
+                        <h4 style="margin: 0 0 10px 0; color: #495057;">Detailed Statistics</h4>
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 0.9em;">
+                            <div><strong>Chunks Processed:</strong> ${stats.chunks_processed}</div>
+                            <div><strong>Summary Length:</strong> ${summary.length_chars} chars, ${summary.length_tokens} tokens</div>
+                            <div><strong>Avg Original:</strong> ${orig.avg_chars_per_chunk} chars, ${orig.avg_tokens_per_chunk} tokens/chunk</div>
+                            <div><strong>Avg Compressed:</strong> ${compressed.avg_chars_per_chunk} chars, ${compressed.avg_tokens_per_chunk} tokens/chunk</div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            data.chunks.forEach(chunk => {
+                html += `
+                    <div class="chunk-card">
+                        <div class="chunk-header">
+                            <span class="chunk-ref">${chunk.chunk_ref}</span>
+                            <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                        </div>
+                        <div class="chunk-meta">
+                            <span>📄 ${chunk.object_type}</span>
+                            <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                            <span>📁 File: ${chunk.fileid}</span>
+                            ${chunk.section_path && chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                        </div>
+                        ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                        <div class="chunk-text">${chunk.text}</div>
+                        ${chunk.metadata ? `<div style="margin-top: 10px; font-size: 0.85em; color: #666;">
+                            <strong>Metadata:</strong> ${JSON.stringify(chunk.metadata, null, 2)}
+                        </div>` : ''}
+                    </div>
+                `;
+            });
+
+            resultsDiv.innerHTML = html;
+        }
+
+        function displayAgentResults(data) {
+            const resultsDiv = document.getElementById('queryResults');
+            
+            let html = `<div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">${data.strategy}</div>
+                    <div class="stat-label">Strategy</div>
+                </div>
+            </div>`;
+
+            html += `<div style="background: #f0f0f0; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                <strong>Agent Reasoning:</strong> ${data.reasoning}
+            </div>`;
+
+            // Display AI-generated summaries if available
+            if (data.summaries) {
+                if (data.strategy === 'file_specific' && typeof data.summaries === 'object') {
+                    // File-specific summaries
+                    const summaryEntries = Object.entries(data.summaries).filter(([fileid, summary]) => summary);
+                    if (summaryEntries.length > 0) {
+                        html += `<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                            <h3 style="margin: 0 0 15px 0; display: flex; align-items: center; gap: 8px;">
+                                <span>🤖 AI Summaries</span>
+                            </h3>`;
+                        summaryEntries.forEach(([fileid, summary]) => {
+                            html += `<div style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.2);">
+                                <div style="font-weight: bold; margin-bottom: 8px; font-size: 0.95em; opacity: 0.9;">📁 ${fileid}</div>
+                                <div style="line-height: 1.6;">${summary}</div>
+                            </div>`;
+                        });
+                        html += `</div>`;
+                    }
+                } else if (data.strategy === 'global' && typeof data.summaries === 'string') {
+                    // Global summary
+                    html += `<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                        <h3 style="margin: 0 0 10px 0; display: flex; align-items: center; gap: 8px;">
+                            <span>🤖 AI Summary</span>
+                        </h3>
+                        <p style="margin: 0; line-height: 1.6; font-size: 1.05em;">${data.summaries}</p>
+                        <div style="margin-top: 10px; font-size: 0.85em; opacity: 0.9;">Based on top 4 most relevant chunks</div>
+                    </div>`;
+                }
+            }
+
+            if (data.strategy === 'file_specific') {
+                const fileResults = data.results || {};
+                const fileIds = Object.keys(fileResults);
+                const totalChunks = Object.values(fileResults).reduce((sum, chunks) => sum + (Array.isArray(chunks) ? chunks.length : 0), 0);
+                
+                if (fileIds.length === 0 || totalChunks === 0) {
+                    html += `<div style="padding: 20px; text-align: center; background: #fff3cd; border-radius: 8px; margin: 20px 0;">
+                        <h3>⚠️ No chunks found</h3>
+                        <p>This could mean:</p>
+                        <ul style="text-align: left; display: inline-block; margin-top: 10px;">
+                            <li>Chunks haven't been synced to the retriever yet (complete Step 3)</li>
+                            <li>Files haven't been parsed yet (complete Step 2)</li>
+                            <li>Project ID doesn't match between chunking and retriever services</li>
+                        </ul>
+                        <p style="margin-top: 15px;"><strong>Next steps:</strong></p>
+                        <ol style="text-align: left; display: inline-block; margin-top: 10px;">
+                            <li>Go to Step 2 and parse your files</li>
+                            <li>Go to Step 3 and sync chunks to retriever</li>
+                            <li>Then try querying again</li>
+                        </ol>
+                    </div>`;
+                } else {
+                    html += `<div class="stat-card" style="margin-bottom: 20px;">
+                        <div class="stat-value">${totalChunks}</div>
+                        <div class="stat-label">Total Chunks Across ${fileIds.length} File(s)</div>
+                    </div>`;
+
+                    for (const [fileid, chunks] of Object.entries(fileResults)) {
+                        if (Array.isArray(chunks) && chunks.length > 0) {
+                            html += `<h3 style="margin-top: 20px; color: #667eea;">📁 File: ${fileid} (${chunks.length} chunks)</h3>`;
+                            
+                            // Show file-specific summary if available
+                            if (data.summaries && data.summaries[fileid]) {
+                                html += `<div style="background: #e8f4f8; padding: 15px; border-radius: 8px; margin: 10px 0; border-left: 4px solid #667eea;">
+                                    <strong>🤖 Summary for this file:</strong>
+                                    <p style="margin: 8px 0 0 0; line-height: 1.5;">${data.summaries[fileid]}</p>
+                                </div>`;
+                            }
+                            
+                            chunks.forEach(chunk => {
+                                html += `
+                                    <div class="chunk-card">
+                                        <div class="chunk-header">
+                                            <span class="chunk-ref">${chunk.chunk_ref}</span>
+                                            <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                                        </div>
+                                        <div class="chunk-meta">
+                                            <span>📄 ${chunk.object_type}</span>
+                                            <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                                            ${chunk.section_path && chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                                        </div>
+                                        ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                                        <div class="chunk-text">${chunk.text}</div>
+                                    </div>
+                                `;
+                            });
+                        }
+                    }
+                }
+            } else {
+                const chunks = Array.isArray(data.results) ? data.results : [];
+                
+                if (chunks.length === 0) {
+                    html += `<div style="padding: 20px; text-align: center; background: #fff3cd; border-radius: 8px; margin: 20px 0;">
+                        <h3>⚠️ No chunks found</h3>
+                        <p>This could mean:</p>
+                        <ul style="text-align: left; display: inline-block; margin-top: 10px;">
+                            <li>Chunks haven't been synced to the retriever yet (complete Step 3)</li>
+                            <li>Files haven't been parsed yet (complete Step 2)</li>
+                            <li>Project ID doesn't match between chunking and retriever services</li>
+                        </ul>
+                        <p style="margin-top: 15px;"><strong>Next steps:</strong></p>
+                        <ol style="text-align: left; display: inline-block; margin-top: 10px;">
+                            <li>Go to Step 2 and parse your files</li>
+                            <li>Go to Step 3 and sync chunks to retriever</li>
+                            <li>Then try querying again</li>
+                        </ol>
+                    </div>`;
+                } else {
+                    html += `<div class="stat-card" style="margin-bottom: 20px;">
+                        <div class="stat-value">${chunks.length}</div>
+                        <div class="stat-label">Top Chunks</div>
+                    </div>`;
+
+                    chunks.forEach(chunk => {
+                        html += `
+                            <div class="chunk-card">
+                                <div class="chunk-header">
+                                    <span class="chunk-ref">${chunk.chunk_ref}</span>
+                                    <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                                </div>
+                                <div class="chunk-meta">
+                                    <span>📄 ${chunk.object_type}</span>
+                                    <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                                    <span>📁 File: ${chunk.fileid}</span>
+                                    ${chunk.section_path && chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                                </div>
+                                ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                                <div class="chunk-text">${chunk.text}</div>
+                            </div>
+                        `;
+                    });
+                }
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Check health on page load
+        window.onload = function() {
+            checkRetrieverHealth();
+        };
+    </script>
+</body>
+</html>
+

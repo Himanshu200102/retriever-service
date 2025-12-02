@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Retriever Service - Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+            font-family: 'Courier New', monospace;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        button.success {
+            background: #28a745;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .results {
+            margin-top: 20px;
+        }
+
+        .chunk-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .chunk-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .chunk-ref {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .chunk-score {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .chunk-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .chunk-meta span {
+            background: #f0f0f0;
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+
+        .chunk-text {
+            color: #333;
+            line-height: 1.6;
+            margin-top: 10px;
+        }
+
+        .chunk-caption {
+            font-style: italic;
+            color: #555;
+            margin-top: 8px;
+            padding-left: 15px;
+            border-left: 3px solid #667eea;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .json-view {
+            background: #282c34;
+            color: #abb2bf;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏢 RAG Retriever Service - Demo</h1>
+        <p class="subtitle">Test chunk ingestion and retrieval for CRE (Commercial Real Estate) firms</p>
+
+        <!-- Health Check Section -->
+        <div class="section">
+            <h2>🔍 Health Check</h2>
+            <button onclick="checkHealth()">Check Service Health</button>
+            <div id="healthStatus" class="status"></div>
+        </div>
+
+        <!-- Ingest Chunks Section -->
+        <div class="section">
+            <h2>📥 Ingest Demo Chunks</h2>
+            <p style="margin-bottom: 15px; color: #666;">Load CRE firm demo chunks into the system</p>
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="projectId" value="cre_project_001" placeholder="e.g., cre_project_001">
+            </div>
+            <div class="form-group">
+                <label>File ID:</label>
+                <input type="text" id="fileId" value="cre_firm_data" placeholder="e.g., cre_firm_data">
+            </div>
+            <div class="form-group">
+                <label>File Version ID:</label>
+                <input type="text" id="fileVersionId" value="vf_001_1" placeholder="e.g., vf_001_1">
+            </div>
+            <button onclick="loadDemoChunks()" class="success">Load CRE Demo Chunks</button>
+            <div id="ingestStatus" class="status"></div>
+        </div>
+
+        <!-- Query Section -->
+        <div class="section">
+            <h2>🔎 Query Chunks</h2>
+            
+            <div class="form-group">
+                <label>Query Type:</label>
+                <select id="queryType" onchange="toggleQueryType()">
+                    <option value="global">Global Query (All Files)</option>
+                    <option value="file">File-Specific Query</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="fileIdGroup" style="display: none;">
+                <label>File ID (for file-specific query):</label>
+                <input type="text" id="queryFileId" value="cre_firm_data" placeholder="e.g., cre_firm_data">
+            </div>
+
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="queryProjectId" value="cre_project_001" placeholder="e.g., cre_project_001">
+            </div>
+
+            <div class="form-group">
+                <label>Search Query:</label>
+                <textarea id="searchQuery" placeholder="Enter your search query...">What are the key services offered by CRE firms?</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Max Results:</label>
+                <input type="number" id="maxResults" value="10" min="1" max="50">
+            </div>
+
+            <button onclick="queryChunks()">Search Chunks</button>
+            <div id="queryStatus" class="status"></div>
+
+            <div id="queryResults" class="results"></div>
+        </div>
+
+        <!-- Agent Query Section -->
+        <div class="section">
+            <h2>🤖 Intelligent Agent Query</h2>
+            <p style="margin-bottom: 15px; color: #666;">The agent automatically decides between file-specific and global retrieval based on your query</p>
+            
+            <div class="form-group">
+                <label>Project ID:</label>
+                <input type="text" id="agentProjectId" value="cre_project_001" placeholder="e.g., cre_project_001">
+            </div>
+
+            <div class="form-group">
+                <label>Search Query:</label>
+                <textarea id="agentQuery" placeholder="Enter your search query... The agent will decide the best strategy!">What are the key services in each file?</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Max Results Per File (for file-specific):</label>
+                <input type="number" id="agentMaxPerFile" value="5" min="1" max="20">
+            </div>
+
+            <div class="form-group">
+                <label>Max Results Global (for global query):</label>
+                <input type="number" id="agentMaxGlobal" value="10" min="1" max="50">
+            </div>
+
+            <button onclick="agentQuery()" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">🤖 Ask Agent</button>
+            <div id="agentStatus" class="status"></div>
+
+            <div id="agentResults" class="results"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8001';  // Retriever service on port 8001
+
+        async function logUserQuery(query, projectId, fileId) {
+            try {
+                await fetch(`${API_BASE}/logs/user-query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        projectid: projectId || null,
+                        fileid: fileId || null,
+                        metadata: { source: 'demo.html' }
+                    })
+                });
+            } catch (e) {
+                console.warn('Failed to log user query', e);
+            }
+        }
+
+        async function logUserResponse(query, responseText, projectId, fileId) {
+            try {
+                await fetch(`${API_BASE}/logs/user-response`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        response: responseText || '',
+                        projectid: projectId || null,
+                        fileid: fileId || null,
+                        metadata: { source: 'demo.html' }
+                    })
+                });
+            } catch (e) {
+                console.warn('Failed to log user response', e);
+            }
+        }
+
+        async function checkHealth() {
+            const statusDiv = document.getElementById('healthStatus');
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Checking health...';
+
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                
+                if (data.status === 'healthy') {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Service is healthy!<br>OpenSearch: ${JSON.stringify(data.opensearch, null, 2)}`;
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Service is unhealthy: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        function toggleQueryType() {
+            const queryType = document.getElementById('queryType').value;
+            const fileIdGroup = document.getElementById('fileIdGroup');
+            fileIdGroup.style.display = queryType === 'file' ? 'block' : 'none';
+        }
+
+        async function loadDemoChunks() {
+            const statusDiv = document.getElementById('ingestStatus');
+            const projectId = document.getElementById('projectId').value;
+            const fileId = document.getElementById('fileId').value;
+            const fileVersionId = document.getElementById('fileVersionId').value;
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Loading demo chunks...';
+
+            const demoChunks = getDemoChunks();
+
+            try {
+                const response = await fetch(`${API_BASE}/chunks/ingest`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        projectid: projectId,
+                        fileid: fileId,
+                        file_version_id: fileVersionId,
+                        chunks: demoChunks
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Successfully ingested ${data.indexed} chunks!`;
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        async function queryChunks() {
+            const statusDiv = document.getElementById('queryStatus');
+            const resultsDiv = document.getElementById('queryResults');
+            const queryType = document.getElementById('queryType').value;
+            const projectId = document.getElementById('queryProjectId').value;
+            const fileId = document.getElementById('queryFileId').value;
+            const query = document.getElementById('searchQuery').value;
+            const maxResults = parseInt(document.getElementById('maxResults').value);
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Searching...';
+            resultsDiv.innerHTML = '';
+
+            try {
+                // Log the incoming user query (API 1)
+                await logUserQuery(query, projectId, queryType === 'file' ? fileId : null);
+                let url;
+                if (queryType === 'file') {
+                    url = `${API_BASE}/chunks/query/file/${fileId}?query=${encodeURIComponent(query)}&projectid=${projectId}&max_results=${maxResults}`;
+                } else {
+                    url = `${API_BASE}/chunks/query/global?query=${encodeURIComponent(query)}&projectid=${projectId}&max_results=${maxResults}`;
+                }
+
+                const response = await fetch(url, {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Found ${data.total_results} results`;
+                    displayResults(data);
+                    // Treat the optional summary as the "answer" to log (API 2)
+                    const answerText = data.summary || `Retrieved ${data.total_results} chunks.`;
+                    await logUserResponse(query, answerText, projectId, queryType === 'file' ? fileId : null);
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('queryResults');
+            
+            if (data.chunks.length === 0) {
+                resultsDiv.innerHTML = '<p style="color: #666; padding: 20px; text-align: center;">No results found.</p>';
+                return;
+            }
+
+            let html = `<div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">${data.total_results}</div>
+                    <div class="stat-label">Total Results</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.chunks.length}</div>
+                    <div class="stat-label">Displayed</div>
+                </div>
+            </div>`;
+
+            data.chunks.forEach(chunk => {
+                html += `
+                    <div class="chunk-card">
+                        <div class="chunk-header">
+                            <span class="chunk-ref">${chunk.chunk_ref}</span>
+                            <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                        </div>
+                        <div class="chunk-meta">
+                            <span>📄 ${chunk.object_type}</span>
+                            <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                            <span>📁 File: ${chunk.fileid}</span>
+                            ${chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                        </div>
+                        ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                        <div class="chunk-text">${chunk.text}</div>
+                        ${chunk.metadata ? `<div style="margin-top: 10px; font-size: 0.85em; color: #666;">
+                            <strong>Metadata:</strong> ${JSON.stringify(chunk.metadata, null, 2)}
+                        </div>` : ''}
+                    </div>
+                `;
+            });
+
+            resultsDiv.innerHTML = html;
+        }
+
+        function getDemoChunks() {
+            return [
+                {
+                    "chunk_ref": "cre_001",
+                    "text": "Commercial Real Estate (CRE) firms provide comprehensive property management, leasing, and investment advisory services. Leading firms like CBRE, JLL, and Cushman & Wakefield offer end-to-end solutions for office buildings, retail spaces, industrial properties, and multifamily residential complexes. These firms help clients navigate complex real estate transactions, optimize property performance, and maximize investment returns through strategic planning and market analysis.",
+                    "section_path": ["Introduction", "Services Overview"],
+                    "object_type": "narrative",
+                    "page_range": [1, 1],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_002",
+                    "text": "Property management services include tenant relations, maintenance coordination, financial reporting, and lease administration. CRE firms handle day-to-day operations for property owners, ensuring compliance with regulations, managing vendor relationships, and maintaining property value. They provide detailed monthly reports on occupancy rates, rental income, expenses, and capital improvements. Effective property management is crucial for preserving asset value and ensuring steady cash flow.",
+                    "section_path": ["Services", "Property Management"],
+                    "object_type": "narrative",
+                    "page_range": [2, 2],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_003",
+                    "text": "Leasing services encompass tenant representation, landlord representation, and lease negotiations. CRE brokers help tenants find suitable office, retail, or industrial space while negotiating favorable lease terms. For landlords, they market available spaces, screen potential tenants, and structure lease agreements. Key considerations include base rent, escalations, tenant improvement allowances, and lease duration. Successful leasing requires deep market knowledge and strong negotiation skills.",
+                    "section_path": ["Services", "Leasing"],
+                    "object_type": "narrative",
+                    "page_range": [3, 3],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_004",
+                    "text": "Investment advisory services help clients make informed decisions about buying, selling, or holding commercial real estate assets. CRE firms provide market research, property valuations, due diligence, and transaction structuring. They analyze market trends, cap rates, NOI (Net Operating Income), and potential returns. Investment advisors work with institutional investors, private equity firms, and high-net-worth individuals to build and manage real estate portfolios.",
+                    "section_path": ["Services", "Investment Advisory"],
+                    "object_type": "narrative",
+                    "page_range": [4, 4],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_005",
+                    "text": "Market analysis and research are fundamental to CRE services. Firms maintain extensive databases of property transactions, lease rates, vacancy rates, and market trends. They produce quarterly and annual market reports covering office, retail, industrial, and multifamily sectors. Research teams track absorption rates, new construction, and economic indicators that impact real estate markets. This data-driven approach helps clients make strategic decisions.",
+                    "section_path": ["Services", "Research & Analytics"],
+                    "object_type": "narrative",
+                    "page_range": [5, 5],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_006",
+                    "text": "Valuation services include appraisals, property tax appeals, and portfolio valuations. CRE firms employ certified appraisers who use income, sales comparison, and cost approaches to determine property values. They prepare detailed valuation reports for acquisitions, dispositions, financing, and accounting purposes. Accurate valuations are essential for transactions, loan underwriting, and financial reporting.",
+                    "section_path": ["Services", "Valuation"],
+                    "object_type": "narrative",
+                    "page_range": [6, 6],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_007",
+                    "text": "Transaction management involves coordinating complex real estate deals from initial negotiation through closing. CRE firms handle due diligence, contract negotiations, financing coordination, and closing logistics. They work with attorneys, lenders, inspectors, and other professionals to ensure smooth transactions. Transaction managers track deadlines, manage documentation, and resolve issues that arise during the deal process.",
+                    "section_path": ["Services", "Transaction Management"],
+                    "object_type": "narrative",
+                    "page_range": [7, 7],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_008",
+                    "text": "Asset management focuses on maximizing property value and investment returns over the long term. CRE asset managers develop strategic plans for properties, oversee capital improvements, and make recommendations on hold/sell decisions. They monitor property performance against budget and market benchmarks, identify value-add opportunities, and coordinate with property managers and leasing teams. Effective asset management requires balancing short-term cash flow with long-term value creation.",
+                    "section_path": ["Services", "Asset Management"],
+                    "object_type": "narrative",
+                    "page_range": [8, 8],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_009",
+                    "text": "Top CRE firms by revenue include CBRE Group ($27.7B), JLL ($20.9B), Cushman & Wakefield ($9.4B), Colliers International ($4.5B), and Newmark Group ($2.8B). These firms operate globally with thousands of employees and offices in major markets worldwide. They serve a diverse client base including corporations, institutional investors, government entities, and individual property owners. Market leadership requires scale, expertise, and strong client relationships.",
+                    "section_path": ["Industry Overview", "Leading Firms"],
+                    "object_type": "narrative",
+                    "page_range": [9, 9],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_010",
+                    "text": "Technology adoption is transforming CRE services. Firms are implementing AI-powered analytics, virtual property tours, blockchain for transactions, and IoT sensors for smart buildings. PropTech solutions help automate property management, improve tenant experience, and provide real-time insights. Leading CRE firms are investing heavily in technology to enhance service delivery, reduce costs, and gain competitive advantages. Digital transformation is reshaping how real estate services are delivered.",
+                    "section_path": ["Industry Trends", "Technology"],
+                    "object_type": "narrative",
+                    "page_range": [10, 10],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_011",
+                    "text": "Office Market Performance Q4 2024: National vacancy rate 18.2%, down from 18.5% in Q3. Average asking rent $38.50/sqft, up 2.1% YoY. Net absorption positive 12.5M sqft. New construction deliveries 15.2M sqft. Class A properties showing strongest demand with 14.8% vacancy. Suburban markets outperforming CBD with 16.1% vs 20.3% vacancy. Technology and finance sectors driving demand.",
+                    "section_path": ["Market Data", "Office Market"],
+                    "object_type": "table",
+                    "page_range": [11, 11],
+                    "caption": "Q4 2024 Office Market Statistics",
+                    "metadata": {
+                        "num_rows": 7,
+                        "num_cols": 2,
+                        "has_header": true
+                    }
+                },
+                {
+                    "chunk_ref": "cre_012",
+                    "text": "Retail Market Trends: Neighborhood and community centers showing resilience with 5.2% vacancy. Power centers at 6.8% vacancy. Regional malls facing challenges at 9.4% vacancy. Average retail rent $23.40/sqft. E-commerce impact stabilizing as retailers focus on omnichannel strategies. Grocery-anchored centers performing best. Experiential retail and food & beverage driving foot traffic.",
+                    "section_path": ["Market Data", "Retail Market"],
+                    "object_type": "narrative",
+                    "page_range": [12, 12],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_013",
+                    "text": "Industrial Market Overview: Warehouse and distribution space in high demand with 3.8% vacancy nationally. E-commerce and supply chain optimization driving growth. Average industrial rent $7.85/sqft, up 8.2% YoY. Net absorption 45.3M sqft in Q4. Cold storage and data centers showing exceptional growth. Last-mile distribution facilities commanding premium rents in urban markets.",
+                    "section_path": ["Market Data", "Industrial Market"],
+                    "object_type": "narrative",
+                    "page_range": [13, 13],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_014",
+                    "text": "Multifamily Market Analysis: National vacancy rate 5.1%, near historic lows. Average rent $1,850/month, up 4.3% YoY. Strong demand from millennials and Gen Z entering prime renting years. Supply constraints in many markets. Class A properties in urban cores showing 4.2% vacancy. Affordable housing shortage creating opportunities for workforce housing development.",
+                    "section_path": ["Market Data", "Multifamily Market"],
+                    "object_type": "narrative",
+                    "page_range": [14, 14],
+                    "caption": null,
+                    "metadata": null
+                },
+                {
+                    "chunk_ref": "cre_015",
+                    "text": "Investment Sales Activity: Total transaction volume $156B in 2024, down 18% from 2023 peak. Cap rates averaging 5.2% for core assets, up 50bps. Value-add and opportunistic strategies gaining favor. Foreign capital flows decreasing. Private equity and institutional investors remain active. Distressed asset opportunities emerging in select markets.",
+                    "section_path": ["Market Data", "Investment Sales"],
+                    "object_type": "narrative",
+                    "page_range": [15, 15],
+                    "caption": null,
+                    "metadata": null
+                }
+            ];
+        }
+
+        async function agentQuery() {
+            const statusDiv = document.getElementById('agentStatus');
+            const resultsDiv = document.getElementById('agentResults');
+            const projectId = document.getElementById('agentProjectId').value;
+            const query = document.getElementById('agentQuery').value;
+            const maxPerFile = parseInt(document.getElementById('agentMaxPerFile').value);
+            const maxGlobal = parseInt(document.getElementById('agentMaxGlobal').value);
+
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '<span class="loading"></span> Agent is analyzing your query...';
+            resultsDiv.innerHTML = '';
+
+            try {
+                // Log the incoming user query (API 1)
+                await logUserQuery(query, projectId, null);
+                const url = `${API_BASE}/chunks/query/agent?query=${encodeURIComponent(query)}&projectid=${projectId}&max_results_per_file=${maxPerFile}&max_results_global=${maxGlobal}`;
+                
+                const response = await fetch(url, {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.className = 'status success';
+                    statusDiv.innerHTML = `✅ Agent Decision: <strong>${data.strategy}</strong><br>Reasoning: ${data.reasoning}`;
+                    displayAgentResults(data);
+                    // Build a simple answer string from summaries if available
+                    let answerText = '';
+                    if (typeof data.summaries === 'string') {
+                        answerText = data.summaries;
+                    } else if (data.summaries && typeof data.summaries === 'object') {
+                        answerText = Object.values(data.summaries).filter(Boolean).join('\n\n');
+                    } else {
+                        answerText = `Agent used strategy "${data.strategy}" with ${data.results ? (Array.isArray(data.results) ? data.results.length : Object.keys(data.results || {}).length) : 0} result groups.`;
+                    }
+                    await logUserResponse(query, answerText, projectId, null);
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.innerHTML = `❌ Error: ${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+
+        function displayAgentResults(data) {
+            const resultsDiv = document.getElementById('agentResults');
+            
+            let html = `<div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">${data.strategy}</div>
+                    <div class="stat-label">Strategy</div>
+                </div>
+            </div>`;
+
+            html += `<div style="background: #f0f0f0; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                <strong>Agent Reasoning:</strong> ${data.reasoning}
+            </div>`;
+
+            if (data.strategy === 'file_specific') {
+                // File-specific results
+                const fileResults = data.results;
+                const totalChunks = Object.values(fileResults).reduce((sum, chunks) => sum + chunks.length, 0);
+                
+                html += `<div class="stat-card" style="margin-bottom: 20px;">
+                    <div class="stat-value">${totalChunks}</div>
+                    <div class="stat-label">Total Chunks Across ${Object.keys(fileResults).length} File(s)</div>
+                </div>`;
+
+                for (const [fileid, chunks] of Object.entries(fileResults)) {
+                    html += `<h3 style="margin-top: 20px; color: #667eea;">📁 File: ${fileid} (${chunks.length} chunks)</h3>`;
+                    
+                    chunks.forEach((chunk, idx) => {
+                        html += `
+                            <div class="chunk-card">
+                                <div class="chunk-header">
+                                    <span class="chunk-ref">${chunk.chunk_ref}</span>
+                                    <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                                </div>
+                                <div class="chunk-meta">
+                                    <span>📄 ${chunk.object_type}</span>
+                                    <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                                    ${chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                                </div>
+                                ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                                <div class="chunk-text">${chunk.text}</div>
+                            </div>
+                        `;
+                    });
+                }
+            } else {
+                // Global results
+                const chunks = data.results;
+                html += `<div class="stat-card" style="margin-bottom: 20px;">
+                    <div class="stat-value">${chunks.length}</div>
+                    <div class="stat-label">Top Chunks</div>
+                </div>`;
+
+                chunks.forEach((chunk, idx) => {
+                    html += `
+                        <div class="chunk-card">
+                            <div class="chunk-header">
+                                <span class="chunk-ref">${chunk.chunk_ref}</span>
+                                <span class="chunk-score">Score: ${chunk.score.toFixed(4)}</span>
+                            </div>
+                            <div class="chunk-meta">
+                                <span>📄 ${chunk.object_type}</span>
+                                <span>📑 Pages: ${chunk.page_range[0]}-${chunk.page_range[1]}</span>
+                                <span>📁 File: ${chunk.fileid}</span>
+                                ${chunk.section_path.length > 0 ? `<span>📍 ${chunk.section_path.join(' > ')}</span>` : ''}
+                            </div>
+                            ${chunk.caption ? `<div class="chunk-caption">📝 ${chunk.caption}</div>` : ''}
+                            <div class="chunk-text">${chunk.text}</div>
+                        </div>
+                    `;
+                });
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        // Check health on page load
+        window.onload = function() {
+            checkHealth();
+        };
+    </script>
+</body>
+</html>
+
